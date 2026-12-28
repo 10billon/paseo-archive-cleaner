@@ -1,0 +1,21 @@
+{
+  "id": "archive-cleaner",
+  "name": "Archive Cleaner",
+  "description": "Select and permanently delete archived Paseo agents and workspaces from the sidebar, with optional local backup and restore.",
+  "icon": "assets/icon.png",
+  "media": [
+    "assets/screenshot-en.png"
+  ],
+  "requirements": {
+    "paseo": ">=0.22.4"
+  },
+  "translations": {
+    "ko": {
+      "name": "보관함 정리",
+      "description": "사이드바에서 보관된 에이전트와 워크스페이스를 체크박스로 선택해 로컬 백업 후 영구 삭제하거나 복원합니다.",
+      "media": [
+        "assets/screenshot-ko.png"
+      ]
+    }
+  }
+}
