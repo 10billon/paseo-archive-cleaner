@@ -1,58 +1,58 @@
 # Paseo Archive Cleaner
 
-> Select, back up, restore, and permanently delete archived Paseo agents and workspaces directly from the sidebar — 100% local, zero external network calls, and English/Korean UI support.
+**English** | [한국어](./README.ko.md)
 
-Paseo의 보관함(Archived)에 쌓인 에이전트와 워크스페이스를 사이드바 팝오버 또는 전체 화면에서 체크박스로 선택해 안전하게 정리할 수 있는 로컬 플러그인입니다.
+> Select, back up, restore, and permanently delete archived Paseo agents and workspaces directly from the sidebar — 100% local, zero external network calls, and English/Korean UI support.
 
 ![Archive Cleaner screenshot](./assets/screenshot-en.png)
 
-## 주요 기능 / Features
+## Features
 
-- **사이드바 빠른 접근**: 사이드바 하단 `Archive Cleaner (보관함 정리)` 행에서 보관 항목 개수를 확인하고 클릭 한 번으로 체크박스 팝오버 열기 (전체 화면 및 `Ctrl+K` Command Center 지원)
-- **필터 및 용량 표시**: 전체 / 에이전트 / 워크스페이스 탭, 제목·경로 검색, 항목별 및 선택 항목 예상 용량 표시
-- **활성(Active) 항목 자동 보호**: 조회 및 삭제 직전에 `archivedAt` 상태를 서버에서 재검증하여 실행 중이거나 활성 상태인 에이전트·워크스페이스를 원천 보호
-- **2중 안전장치 (확인 창 + 백업 후 삭제 + 복원)**:
-  - 삭제 전 확인 단계(팝오버 인라인 확인 / 전체 화면 모달) 필수 통과
-  - **백업 후 삭제** 선택 시 타임스탬프 폴더에 메타데이터와 최근 타임라인을 먼저 저장하며, 백업 실패 시 삭제를 즉시 중단
-  - 전체 화면의 **최근 백업 기록**에서 경로 복사 및 기존 항목을 덮어쓰지 않는 안전한 복원 지원
-- **다국어 지원**: 영문(`en`) 기본 + 한국어(`ko`) 자동 전환 (Paseo 언어 설정 연동)
-- **외부 통신 없음**: 100% 로컬 동작, 텔레메트리 및 외부 전송 없음, LLM 토큰 소모 없음
+- **Quick sidebar access**: View the archived item count in the sidebar footer (`Archive Cleaner`) and click to open a checkbox popover, or expand into the full-screen view (also available via `Ctrl+K` Command Center).
+- **Filtering and size estimates**: Filter by All / Agents / Workspaces, search by title or path, and see estimated disk sizes per item and for the current selection.
+- **Active session protection**: The server re-validates `archivedAt` before listing and again immediately before deleting, ensuring active agents and workspaces are never touched.
+- **Two-step safety (confirmation + local backup + restore)**:
+  - Explicit confirmation required before any deletion (inline confirmation in popover, modal in full screen).
+  - **Backup & delete** exports metadata and recent timelines into a timestamped backup folder first; if backup fails, deletion is aborted.
+  - Restore previous backups from the full-screen view without overwriting existing entries.
+- **Bilingual UI**: English (`en`) default with automatic Korean (`ko`) translation following Paseo's language setting.
+- **100% local operation**: No external network requests, no telemetry, and no LLM token usage.
 
-## 건드리는 로컬 파일 / 경로
+## Local files accessed
 
-경로는 하드코딩하지 않고 `PASEO_HOME` 환경 변수 또는 `path.join(os.homedir(), ".paseo")`를 기준으로 Windows·macOS·Linux에서 동일하게 동작합니다.
+Paths are resolved dynamically via `PASEO_HOME` or `path.join(os.homedir(), ".paseo")` across Windows, macOS, and Linux.
 
-- **읽기 대상**
-  - `<PASEO_HOME>/agents/*/*.json` (보관된 에이전트 메타데이터)
-  - `<PASEO_HOME>/projects/workspaces.v2.json` (보관된 워크스페이스 레코드)
-  - 호스트 데몬 타임라인 API (백업 생성 시 최근 타임라인 저장용)
-- **삭제 대상 (사용자가 확인 창에서 승인한 `archived` 항목만)**
-  - 보관된 에이전트: 공식 CLI `paseo agent delete <id>` 실행 (데몬 DB 및 에이전트 JSON 영구 삭제)
-  - 보관된 워크스페이스: `<PASEO_HOME>/projects/workspaces.v2.json`에서 원자적(atomic)으로 레코드 제거
-  - *(선택 옵션)* 확인 창에서 체크한 경우에만 Paseo가 생성한 `<PASEO_HOME>/workspaces/<workspaceId>` 폴더 삭제 (사용자 프로젝트 저장소는 절대 삭제하지 않음)
-- **백업 저장 위치**
-  - 기본값: `<PASEO_HOME>/plugin-data/archive-cleaner/backups/backup-YYYYMMDD-HHmmss/`
-  - **Settings → Plugins → Archive Cleaner**에서 원하는 로컬 폴더로 변경 가능
+- **Read**:
+  - `<PASEO_HOME>/agents/*/*.json` (archived agent metadata)
+  - `<PASEO_HOME>/projects/workspaces.v2.json` (archived workspace records)
+  - Recent agent timeline pages via the host daemon when creating backups
+- **Modified / deleted (archived items confirmed by the user only)**:
+  - Archived agents: permanently deleted through the official `paseo agent delete <id>` CLI command
+  - Archived workspaces: removed atomically from `<PASEO_HOME>/projects/workspaces.v2.json`
+  - *(Optional)* If explicitly checked in the confirmation dialog, Paseo-owned directories under `<PASEO_HOME>/workspaces/<workspaceId>` are deleted. User project repositories are never deleted.
+- **Backup location**:
+  - Default: `<PASEO_HOME>/plugin-data/archive-cleaner/backups/backup-YYYYMMDD-HHmmss/`
+  - Configurable under **Settings → Plugins → Archive Cleaner**
 
-## 요구 사항 / Requirements
+## Requirements
 
 - Paseo `>= 0.22.4`
-- 지원 OS: Windows / macOS / Linux
-- 데몬 호스트에서 `paseo` CLI 실행 가능 환경
+- Supported OS: Windows / macOS / Linux
+- `paseo` CLI available on the daemon host
 
-## 설치 방법 / Installation
+## Installation
 
-공식 마켓플레이스 등록 후에는 Paseo 앱의 **Settings → Plugins**에서 설치하거나 아래 CLI로 설치할 수 있습니다.
+Install from **Settings → Plugins** in Paseo once listed, or install directly from GitHub:
 
 ```bash
-# GitHub 공개 저장소에서 직접 설치 (태그 고정 권장)
+# Install directly from GitHub (pinned to release tag)
 paseo plugin add git:10billon/paseo-archive-cleaner --ref v1.0.0
 
-# 로컬 개발 폴더에서 설치
+# Install from a local development folder
 paseo plugin install /absolute/path/to/archive-cleaner
 ```
 
-## 개발 및 검증
+## Development
 
 ```bash
 npm install
@@ -60,13 +60,13 @@ npm run typecheck
 paseo plugin reload archive-cleaner
 ```
 
-## 보안 및 권한 안내 / Security & Permissions
+## Security & permissions
 
-- Paseo 플러그인 특성상 서버 코드는 데몬 호스트의 사용자 권한으로 로컬 파일 및 `paseo` CLI에 접근합니다.
-- 모든 플러그인 RPC는 기본 소유자 권한(`daemon.manage`)으로 보호됩니다.
-- 어떠한 외부 서버로도 데이터를 전송하지 않으며, 삭제 직전 서버에서 `archivedAt` 여부를 다시 검증합니다.
-- **Paseo 0.22.4 참고**: 0.22.4에는 워크스페이스 영구 삭제 RPC가 없어 `workspaces.v2.json`을 직접 갱신합니다. Paseo 기본 보관함 화면에 변경 사항을 완전히 반영하려면 Paseo를 한 번 재시작하세요.
+- As a Paseo plugin, server code runs on the daemon host with the host user's permissions to manage local Paseo files and run `paseo agent delete`.
+- All plugin RPCs use Paseo's default owner-only permission (`daemon.manage`).
+- No data is ever transmitted to external servers.
+- **Paseo 0.22.4 note**: Because Paseo 0.22.4 has no workspace hard-delete RPC, workspace records are updated directly in `workspaces.v2.json`. Restart Paseo once to reflect removed or restored workspaces in the built-in Archived Workspaces view.
 
-## 라이선스 / License
+## License
 
 MIT — [LICENSE](./LICENSE)
