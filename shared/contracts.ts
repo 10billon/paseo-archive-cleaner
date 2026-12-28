@@ -58,6 +58,30 @@ export const backupSummarySchema = z.object({
 
 export type BackupSummary = z.infer<typeof backupSummarySchema>;
 
+export const compatibilityIssueCodeSchema = z.enum([
+  "PASEO_CLI_UNAVAILABLE",
+  "NEWER_WORKSPACE_SCHEMA_FILE",
+  "WORKSPACE_FILE_INVALID",
+  "WORKSPACE_SCHEMA_CHANGED",
+]);
+
+export type CompatibilityIssueCode = z.infer<typeof compatibilityIssueCodeSchema>;
+
+export const compatibilitySchema = z.object({
+  status: z.enum(["ok", "warning", "incompatible"]),
+  paseoVersion: z.string().nullable(),
+  workspaceWriteLocked: z.boolean(),
+  checkedAt: z.string(),
+  issues: z.array(
+    z.object({
+      code: compatibilityIssueCodeSchema,
+      detail: z.string().optional(),
+    }),
+  ),
+});
+
+export type CompatibilityReport = z.infer<typeof compatibilitySchema>;
+
 export const operationErrorCodeSchema = z.enum([
   "NOT_ARCHIVED_WORKSPACE",
   "NOT_ARCHIVED_AGENT",
@@ -65,6 +89,7 @@ export const operationErrorCodeSchema = z.enum([
   "AGENT_DELETE_FAILED",
   "WORKSPACE_DELETE_FAILED",
   "WORKSPACE_DIR_DELETE_FAILED",
+  "WORKSPACE_SCHEMA_UNSUPPORTED",
   "BACKUP_NOT_FOUND",
   "RESTORE_FAILED",
 ]);
@@ -77,6 +102,7 @@ export const listArchivedRpc = defineRpc({
   output: z.object({
     paseoHome: z.string(),
     effectiveBackupDir: z.string(),
+    compatibility: compatibilitySchema,
     agents: z.array(archivedAgentSchema),
     workspaces: z.array(archivedWorkspaceSchema),
     backups: z.array(backupSummarySchema),

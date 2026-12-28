@@ -8,6 +8,8 @@ import type {
   ArchivedAgentItem,
   ArchivedWorkspaceItem,
   BackupSummary,
+  CompatibilityIssueCode,
+  CompatibilityReport,
   OperationErrorCode,
   archiveCleanerSettings,
   listArchivedRpc,
@@ -334,6 +336,105 @@ function makeBackupId(now: Date): string {
   );
 }
 
+export async function inspectCompatibility(paseoHome: string): Promise<CompatibilityReport> {
+  const issues: Array<{ code: CompatibilityIssueCode; detail?: string }> = [];
+  let paseoVersion: string | null = null;
+  let workspaceWriteLocked = false;
+
+  // 1. Verify Paseo CLI availability and version.
+  const paseoBin = resolvePaseoBinary();
+  try {
+    const { stdout } = await execCommand(paseoBin, ["--version"], { timeout: 8_000 });
+    const match = stdout.trim().match(/\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?/);
+    paseoVersion = match ? match[0] : stdout.trim() || null;
+  } catch (err) {
+    issues.push({
+      code: "PASEO_CLI_UNAVAILABLE",
+      detail: err instanceof Error ? err.message : String(err),
+    });
+  }
+
+  // 2. Detect newer workspace registry schema files (e.g. workspaces.v3.json).
+  const projectsDir = path.join(paseoHome, "projects");
+  if (existsSync(projectsDir)) {
+    try {
+      const files = await readdir(projectsDir);
+      const newerSchemas = files.filter((name) => {
+        const m = /^workspaces\.v(\d+)\.json$/i.exec(name);
+        return m ? Number(m[1]) > 2 : false;
+      });
+      if (newerSchemas.length > 0) {
+        workspaceWriteLocked = true;
+        issues.push({
+          code: "NEWER_WORKSPACE_SCHEMA_FILE",
+          detail: newerSchemas.sort().join(", "),
+        });
+      }
+    } catch {
+      // Ignore directory read errors here; handled below if workspaces.v2.json is invalid.
+    }
+  }
+
+  // 3. Validate workspaces.v2.json structure when present.
+  const wsPath = workspaceRecordsPath(paseoHome);
+  if (existsSync(wsPath)) {
+    try {
+      const rawText = await readFile(wsPath, "utf8");
+      const parsed: unknown = JSON.parse(rawText);
+      const list = Array.isArray(parsed)
+        ? parsed
+        : parsed &&
+            typeof parsed === "object" &&
+            "workspaces" in parsed &&
+            Array.isArray((parsed as { workspaces: unknown }).workspaces)
+          ? (parsed as { workspaces: unknown[] }).workspaces
+          : null;
+
+      if (!list) {
+        workspaceWriteLocked = true;
+        issues.push({
+          code: "WORKSPACE_SCHEMA_CHANGED",
+          detail: "Unexpected top-level structure in workspaces.v2.json",
+        });
+      } else {
+        const invalidEntry = list.find(
+          (item) =>
+            !item ||
+            typeof item !== "object" ||
+            typeof (item as Record<string, unknown>).workspaceId !== "string",
+        );
+        if (invalidEntry !== undefined) {
+          workspaceWriteLocked = true;
+          issues.push({
+            code: "WORKSPACE_SCHEMA_CHANGED",
+            detail: "Missing workspaceId field in workspaces.v2.json",
+          });
+        }
+      }
+    } catch (err) {
+      workspaceWriteLocked = true;
+      issues.push({
+        code: "WORKSPACE_FILE_INVALID",
+        detail: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  const status: CompatibilityReport["status"] = workspaceWriteLocked
+    ? "incompatible"
+    : issues.length > 0
+      ? "warning"
+      : "ok";
+
+  return {
+    status,
+    paseoVersion,
+    workspaceWriteLocked,
+    checkedAt: new Date().toISOString(),
+    issues,
+  };
+}
+
 export async function listArchivedHandler(
   _input: RpcInput<typeof listArchivedRpc>,
   _context: PluginHandlerContext,
@@ -341,8 +442,9 @@ export async function listArchivedHandler(
 ): Promise<RpcOutput<typeof listArchivedRpc>> {
   const paseoHome = resolvePaseoHome();
   const { backupRoot } = await resolveBackupRoot(paseoHome, settings);
-  const [workspacesRaw, agentEntries, backups] = await Promise.all([
-    readWorkspaceRecords(paseoHome),
+  const [compatibility, workspacesRaw, agentEntries, backups] = await Promise.all([
+    inspectCompatibility(paseoHome),
+    readWorkspaceRecords(paseoHome).catch(() => []),
     scanAgentFiles(paseoHome),
     listRecentBackups(backupRoot),
   ]);
@@ -422,6 +524,7 @@ export async function listArchivedHandler(
   return {
     paseoHome,
     effectiveBackupDir: backupRoot,
+    compatibility,
     agents: archivedAgents,
     workspaces: archivedWorkspaces,
     backups,
@@ -452,8 +555,9 @@ export async function purgeArchivedHandler(
   const removedWorkspaceDirs: string[] = [];
   let reclaimedBytes = 0;
 
-  const [workspacesRaw, agentEntries] = await Promise.all([
-    readWorkspaceRecords(paseoHome),
+  const [compatibility, workspacesRaw, agentEntries] = await Promise.all([
+    inspectCompatibility(paseoHome),
+    readWorkspaceRecords(paseoHome).catch(() => []),
     scanAgentFiles(paseoHome),
   ]);
 
@@ -474,19 +578,30 @@ export async function purgeArchivedHandler(
   // Re-validate every requested workspace is archived (active workspaces are protected).
   const targetWorkspaces: RawWorkspaceRecord[] = [];
   const targetWorkspaceIdSet = new Set<string>();
-  for (const wsId of input.workspaceIds) {
-    const ws = archivedWorkspaceMap.get(wsId);
-    if (!ws) {
+  if (input.workspaceIds.length > 0 && compatibility.workspaceWriteLocked) {
+    for (const wsId of input.workspaceIds) {
       errors.push({
         kind: "workspace",
         id: wsId,
-        code: "NOT_ARCHIVED_WORKSPACE",
+        code: "WORKSPACE_SCHEMA_UNSUPPORTED",
+        detail: compatibility.issues.map((i) => i.detail ?? i.code).join("; "),
       });
-      continue;
     }
-    if (!targetWorkspaceIdSet.has(wsId)) {
-      targetWorkspaceIdSet.add(wsId);
-      targetWorkspaces.push(ws);
+  } else {
+    for (const wsId of input.workspaceIds) {
+      const ws = archivedWorkspaceMap.get(wsId);
+      if (!ws) {
+        errors.push({
+          kind: "workspace",
+          id: wsId,
+          code: "NOT_ARCHIVED_WORKSPACE",
+        });
+        continue;
+      }
+      if (!targetWorkspaceIdSet.has(wsId)) {
+        targetWorkspaceIdSet.add(wsId);
+        targetWorkspaces.push(ws);
+      }
     }
   }
 
@@ -807,49 +922,59 @@ export async function restoreBackupHandler(
     };
   }
 
-  // Restore workspace records without overwriting existing entries.
+  // Restore workspace records without overwriting existing entries (blocked if schema changed).
   const workspacesBackupDir = path.join(backupDir, "workspaces");
+  const compatibility = await inspectCompatibility(paseoHome);
   if (existsSync(workspacesBackupDir)) {
-    try {
-      const existingWorkspaces = await readWorkspaceRecords(paseoHome);
-      const existingIds = new Set(existingWorkspaces.map((w) => w.workspaceId));
-      const toAdd: RawWorkspaceRecord[] = [];
-      const wsFiles = await readdir(workspacesBackupDir, { withFileTypes: true });
-
-      for (const file of wsFiles) {
-        if (!file.isFile() || !file.name.endsWith(".json")) continue;
-        try {
-          const parsed = JSON.parse(
-            await readFile(path.join(workspacesBackupDir, file.name), "utf8"),
-          ) as RawWorkspaceRecord;
-          if (!parsed || typeof parsed.workspaceId !== "string") continue;
-          if (existingIds.has(parsed.workspaceId)) {
-            skippedWorkspaceIds.push(parsed.workspaceId);
-          } else {
-            existingIds.add(parsed.workspaceId);
-            toAdd.push(parsed);
-            restoredWorkspaceIds.push(parsed.workspaceId);
-          }
-        } catch (err) {
-          errors.push({
-            kind: "workspace",
-            id: file.name,
-            code: "RESTORE_FAILED",
-            detail: err instanceof Error ? err.message : String(err),
-          });
-        }
-      }
-
-      if (toAdd.length > 0) {
-        await writeWorkspaceRecordsAtomic(paseoHome, [...existingWorkspaces, ...toAdd]);
-      }
-    } catch (err) {
+    if (compatibility.workspaceWriteLocked) {
       errors.push({
         kind: "workspace",
         id: input.backupId,
-        code: "RESTORE_FAILED",
-        detail: err instanceof Error ? err.message : String(err),
+        code: "WORKSPACE_SCHEMA_UNSUPPORTED",
+        detail: compatibility.issues.map((i) => i.detail ?? i.code).join("; "),
       });
+    } else {
+      try {
+        const existingWorkspaces = await readWorkspaceRecords(paseoHome);
+        const existingIds = new Set(existingWorkspaces.map((w) => w.workspaceId));
+        const toAdd: RawWorkspaceRecord[] = [];
+        const wsFiles = await readdir(workspacesBackupDir, { withFileTypes: true });
+
+        for (const file of wsFiles) {
+          if (!file.isFile() || !file.name.endsWith(".json")) continue;
+          try {
+            const parsed = JSON.parse(
+              await readFile(path.join(workspacesBackupDir, file.name), "utf8"),
+            ) as RawWorkspaceRecord;
+            if (!parsed || typeof parsed.workspaceId !== "string") continue;
+            if (existingIds.has(parsed.workspaceId)) {
+              skippedWorkspaceIds.push(parsed.workspaceId);
+            } else {
+              existingIds.add(parsed.workspaceId);
+              toAdd.push(parsed);
+              restoredWorkspaceIds.push(parsed.workspaceId);
+            }
+          } catch (err) {
+            errors.push({
+              kind: "workspace",
+              id: file.name,
+              code: "RESTORE_FAILED",
+              detail: err instanceof Error ? err.message : String(err),
+            });
+          }
+        }
+
+        if (toAdd.length > 0) {
+          await writeWorkspaceRecordsAtomic(paseoHome, [...existingWorkspaces, ...toAdd]);
+        }
+      } catch (err) {
+        errors.push({
+          kind: "workspace",
+          id: input.backupId,
+          code: "RESTORE_FAILED",
+          detail: err instanceof Error ? err.message : String(err),
+        });
+      }
     }
   }
 

@@ -20,6 +20,7 @@ import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import {
   type ArchivedAgentItem,
   type ArchivedWorkspaceItem,
+  type CompatibilityIssueCode,
   type OperationErrorCode,
   archiveCleanerSettings,
   listArchivedRpc,
@@ -219,10 +220,26 @@ export function ArchiveCleanerPanel({
         return t("errorWorkspaceDeleteFailed", { detail: safeDetail });
       case "WORKSPACE_DIR_DELETE_FAILED":
         return t("errorWorkspaceDirDeleteFailed", { detail: safeDetail });
+      case "WORKSPACE_SCHEMA_UNSUPPORTED":
+        return t("errorWorkspaceSchemaUnsupported", { detail: safeDetail });
       case "BACKUP_NOT_FOUND":
         return t("errorBackupNotFound");
       case "RESTORE_FAILED":
         return t("errorRestoreFailed", { detail: safeDetail });
+    }
+  }
+
+  function translateCompatIssue(code: CompatibilityIssueCode, detail?: string): string {
+    const safeDetail = detail ?? "";
+    switch (code) {
+      case "PASEO_CLI_UNAVAILABLE":
+        return t("compatIssueCliUnavailable", { detail: safeDetail });
+      case "NEWER_WORKSPACE_SCHEMA_FILE":
+        return t("compatIssueNewerSchema", { detail: safeDetail });
+      case "WORKSPACE_FILE_INVALID":
+        return t("compatIssueWorkspaceInvalid", { detail: safeDetail });
+      case "WORKSPACE_SCHEMA_CHANGED":
+        return t("compatIssueWorkspaceSchemaChanged", { detail: safeDetail });
     }
   }
 
@@ -972,6 +989,43 @@ export function ArchiveCleanerPanel({
           <Text style={styles.mutedText}>{t("selectItemsHint")}</Text>
         )}
       </View>
+
+      {/* Compatibility self-check alert banner */}
+      {data?.compatibility && data.compatibility.status !== "ok" ? (
+        <View
+          style={[
+            styles.noticeBox,
+            {
+              borderColor:
+                data.compatibility.status === "incompatible"
+                  ? theme.colors.statusDanger
+                  : theme.colors.statusWarning,
+            },
+          ]}
+        >
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            <Icon
+              name="AlertTriangle"
+              size={15}
+              color={
+                data.compatibility.status === "incompatible"
+                  ? theme.colors.statusDanger
+                  : theme.colors.statusWarning
+              }
+            />
+            <Text style={[styles.noticeText, { fontWeight: "600", flex: 1 }]}>
+              {data.compatibility.status === "incompatible"
+                ? t("compatIncompatibleTitle")
+                : t("compatWarningTitle")}
+            </Text>
+          </View>
+          {data.compatibility.issues.map((issue, idx) => (
+            <Text key={`${issue.code}-${idx}`} style={styles.mutedText}>
+              {`• ${translateCompatIssue(issue.code, issue.detail)}`}
+            </Text>
+          ))}
+        </View>
+      ) : null}
 
       {/* Last backup / restart notice */}
       {lastBackupPath || lastRestartNote ? (

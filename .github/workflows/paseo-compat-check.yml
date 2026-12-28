@@ -1,0 +1,99 @@
+name: Paseo Compatibility Check
+
+on:
+  schedule:
+    # Run daily at 02:00 UTC (11:00 KST)
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check-sdk-compatibility:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Compare @getpaseo/plugin versions and test typecheck
+        id: check
+        shell: bash
+        run: |
+          CURRENT=$(node -p "require('./package.json').devDependencies['@getpaseo/plugin'].replace(/^[^0-9]*/, '')")
+          LATEST=$(npm view @getpaseo/plugin version)
+          echo "current=${CURRENT}" >> "$GITHUB_OUTPUT"
+          echo "latest=${LATEST}" >> "$GITHUB_OUTPUT"
+          echo "Current pinned SDK: ${CURRENT}"
+          echo "Latest npm SDK: ${LATEST}"
+
+          if [ "${CURRENT}" = "${LATEST}" ]; then
+            echo "update_found=false" >> "$GITHUB_OUTPUT"
+            echo "typecheck_passed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "update_found=true" >> "$GITHUB_OUTPUT"
+          npm install --no-save --ignore-scripts "@getpaseo/plugin@${LATEST}"
+          if npm run typecheck > typecheck.log 2>&1; then
+            echo "typecheck_passed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "typecheck_passed=false" >> "$GITHUB_OUTPUT"
+            cat typecheck.log
+          fi
+
+      - name: Open or skip tracking issue when Paseo updates
+        if: steps.check.outputs.update_found == 'true'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const current = "${{ steps.check.outputs.current }}";
+            const latest = "${{ steps.check.outputs.latest }}";
+            const passed = "${{ steps.check.outputs.typecheck_passed }}" === "true";
+            const title = passed
+              ? `Paseo SDK ${latest} released (typecheck passed)`
+              : `Paseo SDK ${latest} released (typecheck FAILED)`;
+
+            const existing = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: "open",
+              per_page: 50,
+            });
+
+            if (existing.data.some((issue) => issue.title.includes(`Paseo SDK ${latest}`))) {
+              core.info(`Issue for Paseo SDK ${latest} already exists; skipping.`);
+              return;
+            }
+
+            const fs = require("node:fs");
+            const logTail = fs.existsSync("typecheck.log")
+              ? fs.readFileSync("typecheck.log", "utf8").slice(-3000)
+              : "";
+
+            const body = [
+              `A new \`@getpaseo/plugin\` release was detected on npm.`,
+              "",
+              `- **Current tested SDK**: \`${current}\``,
+              `- **Latest npm SDK**: \`${latest}\``,
+              `- **Typecheck against \`${latest}\`**: ${passed ? "PASSED" : "FAILED"}`,
+              "",
+              "### Recommended checks",
+              "1. Verify whether Paseo now exposes official `agents.delete` or `workspaces.delete` SDK methods.",
+              "2. Confirm whether `<PASEO_HOME>/projects/workspaces.v2.json` storage format is unchanged.",
+              "3. Update `package.json`, `paseo-plugin.json`, and release a new tag if needed.",
+              ...(passed || !logTail ? [] : ["", "### Typecheck output", "```", logTail, "```"]),
+            ].join("\n");
+
+            await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title,
+              body,
+            });

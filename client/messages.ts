@@ -66,8 +66,18 @@ const en = {
   errorAgentDeleteFailed: "Failed to delete agent: {{detail}}",
   errorWorkspaceDeleteFailed: "Failed to remove workspace record: {{detail}}",
   errorWorkspaceDirDeleteFailed: "Workspace record removed, but folder deletion failed: {{detail}}",
+  errorWorkspaceSchemaUnsupported:
+    "Workspace editing is locked because Paseo's storage format changed ({{detail}}). Update Archive Cleaner before deleting workspaces.",
   errorBackupNotFound: "Backup directory or manifest was not found.",
   errorRestoreFailed: "Restore failed: {{detail}}",
+  compatIncompatibleTitle: "Paseo storage format changed — workspace editing locked",
+  compatWarningTitle: "Compatibility check warning",
+  compatIssueCliUnavailable: "Paseo CLI could not be executed ({{detail}}). Agent deletion may fail.",
+  compatIssueNewerSchema:
+    "Newer workspace storage file detected ({{detail}}). Update Archive Cleaner for this Paseo version.",
+  compatIssueWorkspaceInvalid: "Could not read workspaces.v2.json ({{detail}}).",
+  compatIssueWorkspaceSchemaChanged:
+    "workspaces.v2.json format changed unexpectedly ({{detail}}).",
   settingsSectionTitle: "Backup and deletion defaults",
   settingsLoading: "Loading settings...",
   settingsLoadError: "Could not load settings",
@@ -153,8 +163,18 @@ const ko: Record<keyof typeof en, string> = {
   errorAgentDeleteFailed: "에이전트 삭제 실패: {{detail}}",
   errorWorkspaceDeleteFailed: "워크스페이스 레코드 삭제 실패: {{detail}}",
   errorWorkspaceDirDeleteFailed: "워크스페이스 레코드는 삭제했으나 폴더 삭제에 실패했습니다: {{detail}}",
+  errorWorkspaceSchemaUnsupported:
+    "Paseo 저장소 구조 변경이 감지되어 워크스페이스 수정이 자동 잠금되었습니다 ({{detail}}). 플러그인을 업데이트해 주세요.",
   errorBackupNotFound: "백업 폴더 또는 매니페스트를 찾을 수 없습니다.",
   errorRestoreFailed: "복원 실패: {{detail}}",
+  compatIncompatibleTitle: "Paseo 저장소 구조 변경 감지 — 워크스페이스 수정 자동 잠금",
+  compatWarningTitle: "호환성 자가 진단 경고",
+  compatIssueCliUnavailable: "Paseo CLI 실행 확인 실패 ({{detail}}). 에이전트 삭제가 실패할 수 있습니다.",
+  compatIssueNewerSchema:
+    "상위 워크스페이스 저장 파일({{detail}})이 감지되었습니다. 최신 버전으로 플러그인을 업데이트해 주세요.",
+  compatIssueWorkspaceInvalid: "workspaces.v2.json 파일을 읽을 수 없습니다 ({{detail}}).",
+  compatIssueWorkspaceSchemaChanged:
+    "workspaces.v2.json 구조가 변경되었습니다 ({{detail}}).",
   settingsSectionTitle: "백업 및 삭제 기본값",
   settingsLoading: "설정을 불러오는 중...",
   settingsLoadError: "설정을 불러오지 못했습니다",

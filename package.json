@@ -1,6 +1,6 @@
 {
   "name": "paseo-archive-cleaner",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Select and permanently delete archived Paseo agents and workspaces from the sidebar, with optional local backup and restore.",
   "license": "MIT",
   "private": true,
