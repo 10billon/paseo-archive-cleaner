@@ -234,6 +234,8 @@ export function ArchiveCleanerPanel({
     switch (code) {
       case "PASEO_CLI_UNAVAILABLE":
         return t("compatIssueCliUnavailable", { detail: safeDetail });
+      case "SQLITE_UNAVAILABLE":
+        return t("compatIssueSqliteUnavailable", { detail: safeDetail });
       case "NEWER_WORKSPACE_SCHEMA_FILE":
         return t("compatIssueNewerSchema", { detail: safeDetail });
       case "WORKSPACE_FILE_INVALID":

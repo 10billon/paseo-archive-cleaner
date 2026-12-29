@@ -38,7 +38,7 @@ const en = {
   confirmBackupPathLine: "Backup destination:\n{{path}}",
   confirmNoBackupWarning: "No backup will be created. Deleted items cannot be recovered.",
   confirmWorkspaceRestartNote:
-    "Note: Paseo 0.22.4 has no workspace hard-delete RPC, so archived workspace records are removed directly from workspaces.v2.json. Restart Paseo to refresh the built-in Archived Workspaces view.",
+    "Note: Paseo has no workspace hard-delete CLI/RPC, so archived workspace records are removed directly from Paseo's local storage (paseo.db or workspaces.v2.json). Restart Paseo to refresh the built-in Archived Workspaces view.",
   confirmDeleteOwnedDir:
     "Also delete Paseo-owned workspace folder(s) on disk ({{count}}, {{size}})",
   cancel: "Cancel",
@@ -73,11 +73,13 @@ const en = {
   compatIncompatibleTitle: "Paseo storage format changed — workspace editing locked",
   compatWarningTitle: "Compatibility check warning",
   compatIssueCliUnavailable: "Paseo CLI could not be executed ({{detail}}). Agent deletion may fail.",
+  compatIssueSqliteUnavailable:
+    "Paseo SQLite database (paseo.db) was detected, but node:sqlite is unavailable in this runtime ({{detail}}).",
   compatIssueNewerSchema:
     "Newer workspace storage file detected ({{detail}}). Update Archive Cleaner for this Paseo version.",
-  compatIssueWorkspaceInvalid: "Could not read workspaces.v2.json ({{detail}}).",
+  compatIssueWorkspaceInvalid: "Could not read workspace storage ({{detail}}).",
   compatIssueWorkspaceSchemaChanged:
-    "workspaces.v2.json format changed unexpectedly ({{detail}}).",
+    "Workspace storage format changed unexpectedly ({{detail}}).",
   settingsSectionTitle: "Backup and deletion defaults",
   settingsLoading: "Loading settings...",
   settingsLoadError: "Could not load settings",
@@ -135,7 +137,7 @@ const ko: Record<keyof typeof en, string> = {
   confirmBackupPathLine: "백업 저장 위치:\n{{path}}",
   confirmNoBackupWarning: "백업을 생성하지 않으므로 삭제 후 복구할 수 없습니다.",
   confirmWorkspaceRestartNote:
-    "참고: Paseo 0.22.4에는 워크스페이스 영구 삭제 API가 없어 workspaces.v2.json에서 직접 제거됩니다. Paseo 기본 보관함 UI 반영에는 재시작이 필요할 수 있습니다.",
+    "참고: Paseo에는 워크스페이스 영구 삭제 API가 없어 로컬 저장소(paseo.db 또는 workspaces.v2.json)에서 직접 제거됩니다. Paseo 기본 보관함 UI 반영에는 재시작이 필요할 수 있습니다.",
   confirmDeleteOwnedDir:
     "Paseo 생성 워크스페이스 폴더도 디스크에서 함께 삭제 ({{count}}개, {{size}})",
   cancel: "취소",
@@ -170,11 +172,13 @@ const ko: Record<keyof typeof en, string> = {
   compatIncompatibleTitle: "Paseo 저장소 구조 변경 감지 — 워크스페이스 수정 자동 잠금",
   compatWarningTitle: "호환성 자가 진단 경고",
   compatIssueCliUnavailable: "Paseo CLI 실행 확인 실패 ({{detail}}). 에이전트 삭제가 실패할 수 있습니다.",
+  compatIssueSqliteUnavailable:
+    "Paseo SQLite 저장소(paseo.db)가 감지되었지만 현재 런타임에서 node:sqlite를 사용할 수 없습니다 ({{detail}}).",
   compatIssueNewerSchema:
     "상위 워크스페이스 저장 파일({{detail}})이 감지되었습니다. 최신 버전으로 플러그인을 업데이트해 주세요.",
-  compatIssueWorkspaceInvalid: "workspaces.v2.json 파일을 읽을 수 없습니다 ({{detail}}).",
+  compatIssueWorkspaceInvalid: "워크스페이스 저장소를 읽을 수 없습니다 ({{detail}}).",
   compatIssueWorkspaceSchemaChanged:
-    "workspaces.v2.json 구조가 변경되었습니다 ({{detail}}).",
+    "워크스페이스 저장소 구조가 변경되었습니다 ({{detail}}).",
   settingsSectionTitle: "백업 및 삭제 기본값",
   settingsLoading: "설정을 불러오는 중...",
   settingsLoadError: "설정을 불러오지 못했습니다",

@@ -60,6 +60,7 @@ export type BackupSummary = z.infer<typeof backupSummarySchema>;
 
 export const compatibilityIssueCodeSchema = z.enum([
   "PASEO_CLI_UNAVAILABLE",
+  "SQLITE_UNAVAILABLE",
   "NEWER_WORKSPACE_SCHEMA_FILE",
   "WORKSPACE_FILE_INVALID",
   "WORKSPACE_SCHEMA_CHANGED",
